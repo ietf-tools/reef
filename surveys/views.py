@@ -151,7 +151,7 @@ def survey_responses(request, pk):
 
 @staff_required
 def survey_responses_csv(request, pk):
-    survey = get_object_or_404(Survey.all_objects, pk=pk)
+    survey = get_object_or_404(Survey.objects, pk=pk)
     columns = tabulate.columns_for(survey)
     response = StreamingHttpResponse(
         tabulate.iter_csv(survey, columns), content_type="text/csv; charset=utf-8"

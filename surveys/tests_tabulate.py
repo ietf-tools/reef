@@ -4,6 +4,7 @@ import io
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
 from reefauth.testing import login
 
@@ -304,6 +305,23 @@ class ResponsesViewTests(TestCase):
         rows = list(csv.reader(io.StringIO("".join(lines).lstrip("\ufeff"))))
         self.assertEqual(rows[0][2:4], ["Seconds to complete", "Pages viewed"])
         self.assertEqual(sorted(row[2:4] for row in rows[1:]), [["", ""], ["0", "4"]])
+
+    def test_csv_leaves_out_removed_responses(self):
+        Response.objects.create(survey=self.survey, data={"colour": "g"})
+        Response.all_objects.create(
+            survey=self.survey, data={"colour": "g"}, deleted_at=timezone.now()
+        )
+        lines = list(tabulate.iter_csv(self.survey, []))
+        rows = list(csv.reader(io.StringIO("".join(lines).lstrip("﻿"))))
+        self.assertEqual(len(rows), 2)
+
+    def test_csv_is_not_served_for_a_withdrawn_survey(self):
+        self.survey.soft_delete()
+        login(self.client, self.staff)
+        resp = self.client.get(
+            f"/admin/survey-builder/results/{self.survey.pk}/export.csv"
+        )
+        self.assertEqual(resp.status_code, 404)
 
     def test_csv_exports_every_response(self):
         Response.objects.bulk_create(
