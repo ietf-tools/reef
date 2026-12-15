@@ -1,5 +1,3 @@
-import type { IRequest } from 'itty-router'
-
 /**
  * Everything this worker forwards lands on Django, which spends a database
  * connection, a session lookup and a URL resolve on any request it is given,
@@ -150,6 +148,9 @@ export const allowedMethods = (decodedPathname: string): string[] | undefined =>
   return decodedPathname.startsWith(API_PREFIX) ? [...found.methods, 'OPTIONS'] : found.methods
 }
 
+/** What the filter reads, so a caller needs no more than this. */
+type FilteredRequest = Pick<Request, 'url' | 'method' | 'headers' | 'body'>
+
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH'])
 
 const textResponse = (status: number, body: string, headers: Record<string, string> = {}): Response =>
@@ -163,7 +164,7 @@ export const notFoundResponse = (): Response => textResponse(404, '404 - Not fou
  *
  * Only `/api/reef/` is held to JSON. The admin and survey builder post HTML forms.
  */
-const bodyProblem = (req: Request, decodedPathname: string): Response | undefined => {
+const bodyProblem = (req: FilteredRequest, decodedPathname: string): Response | undefined => {
   if (!WRITE_METHODS.has(req.method)) {
     return undefined
   }
@@ -195,7 +196,7 @@ const bodyProblem = (req: Request, decodedPathname: string): Response | undefine
  * path shape, whether Django has the path, whether it takes the method, the size
  * of the query, and the headers of a write.
  */
-export const rejectUnacceptableRequests = (req: IRequest): Response | undefined => {
+export const rejectUnacceptableRequests = (req: FilteredRequest): Response | undefined => {
   const url = new URL(req.url)
   if (isBogusPath(url.pathname)) {
     return notFoundResponse()

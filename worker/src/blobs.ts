@@ -1,5 +1,3 @@
-import type { IRequest } from 'itty-router'
-
 const CONTENT_TYPE = 'application/json;charset=utf-8'
 
 /** The opaque part of an ETag, ie the value with any `W/` weakness prefix removed. */
@@ -22,7 +20,7 @@ export const etagMatches = (ifNoneMatch: string | null, etag: string): boolean =
  * CORS_URLS_REGEX): a fixed allow-list, no credentials, never a wildcard.
  * Needed here because a bucket hit never reaches Django's own CORS middleware.
  */
-export const corsOrigin = (req: IRequest, env: Pick<Env, 'ALLOWED_ORIGINS'>): string | undefined => {
+export const corsOrigin = (req: Pick<Request, 'headers'>, env: Pick<Env, 'ALLOWED_ORIGINS'>): string | undefined => {
   const origin = req.headers.get('origin')
   if (!origin) {
     return undefined
@@ -55,8 +53,8 @@ export const anonymousRequest = (url: URL, req: Request): Request => {
  * unrewritten and lets Django's own 404 stand.
  */
 export async function serveBlob(
-  req: IRequest,
-  env: Env,
+  req: Request,
+  env: Pick<Env, 'REEF_BUCKET' | 'ALLOWED_ORIGINS'>,
   key: string,
   originPath?: string
 ): Promise<Response | undefined> {

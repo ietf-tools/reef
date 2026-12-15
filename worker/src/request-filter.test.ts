@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { allowedMethods, isBogusPath, rejectUnacceptableRequests } from './request-filter'
 
 const check = (path: string, init: RequestInit & { duplex?: string } = {}) =>
-  rejectUnacceptableRequests(new Request(`https://surveys.rfc-editor.org${path}`, init) as never)
+  rejectUnacceptableRequests(new Request(`https://surveys.rfc-editor.org${path}`, init))
 
 /** Inbound requests carry a Content-Length, which `Request` only adds when sending. */
 const withLength = (body: string, headers: Record<string, string>) => ({
@@ -103,8 +103,13 @@ describe('methods', () => {
 
   it.each(['TRACE', 'PROPFIND', 'CONNECT'])('refuses %s', (method) => {
     // Request rejects CONNECT and TRACE, so the filter only needs to see the method.
-    const request = { url: 'https://surveys.rfc-editor.org/api/reef/stats/', method, headers: new Headers() }
-    expect(rejectUnacceptableRequests(request as never)?.status).toBe(405)
+    const request = {
+      url: 'https://surveys.rfc-editor.org/api/reef/stats/',
+      method,
+      headers: new Headers(),
+      body: null
+    }
+    expect(rejectUnacceptableRequests(request)?.status).toBe(405)
   })
 
   it('lets a CORS preflight reach the API', () => {
