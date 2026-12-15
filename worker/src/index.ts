@@ -1,11 +1,17 @@
 import { IttyRouter } from 'itty-router'
 import type { IRequest } from 'itty-router'
 import { serveBlob } from './blobs'
+import { toOriginRequest, unavailableResponse } from './origin'
+import { notFoundResponse, rejectUnacceptableRequests } from './request-filter'
 import { redirectToRunner } from './runner'
 
 const router = IttyRouter<IRequest, [Env, ExecutionContext]>()
 
 router
+  // Whatever Django has no view for, in a method it does not take, or with a body
+  // it would refuse, is answered here and reaches neither the routes below nor Django.
+  .all('*', rejectUnacceptableRequests)
+
   .get('/s', (req, env) => redirectToRunner(req, env))
   .get('/api/v1/stats.json', (req, env) => serveBlob(req, env, 'stats.json', '/api/reef/stats/'))
   .get('/api/v1/popularity.json', (req, env) => serveBlob(req, env, 'popularity.json', '/api/reef/popularity/'))
@@ -44,8 +50,32 @@ router
    * off, which is the default. Everything not listed in run_worker_first never
    * reaches here at all -- it's served straight from the static files in `public/`.
    */
-  .all('*', (request: IRequest) => fetch(request))
+  .all('*', (request: IRequest) => fetch(toOriginRequest(request)))
 
 export default {
-  fetch: (request: Request, env: Env, ctx: ExecutionContext): Promise<Response> => router.fetch(request, env, ctx)
+  /**
+   * Routes are registered with `.get()`, which doesn't match HEAD, so HEAD would
+   * otherwise skip the blob routes and be sent to Django. Route it as GET and drop
+   * the body on the way out (RFC 9110).
+   *
+   * A throw from the bucket or the origin becomes a plain 502 rather than the
+   * platform's error page.
+   */
+  fetch: async (request: Request, env: Env, ctx: ExecutionContext): Promise<Response> => {
+    try {
+      const isHead = request.method === 'HEAD'
+      const response: Response | undefined = await router.fetch(
+        isHead ? new Request(request, { method: 'GET' }) : request,
+        env,
+        ctx
+      )
+      if (!response) {
+        return notFoundResponse()
+      }
+      return isHead ? new Response(null, response) : response
+    } catch (error) {
+      console.error('request failed', error)
+      return unavailableResponse()
+    }
+  }
 }

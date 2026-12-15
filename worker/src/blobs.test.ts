@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
 import wranglerConfig from '../wrangler.jsonc?raw'
-import { corsOrigin, etagMatches } from './blobs'
+import { corsOrigin, etagMatches, serveBlob } from './blobs'
 
 describe('etagMatches', () => {
   it('matches an identical strong etag', () => {
@@ -80,5 +80,34 @@ describe('deployed CORS allow-lists', () => {
       corsOrigin({ headers: new Headers({ origin: value }) } as never, { ALLOWED_ORIGINS: envVars(name) })
     expect(origin('staging', 'https://www.staging.rfc-editor.org')).toBe('https://www.staging.rfc-editor.org')
     expect(origin('production', 'https://www.rfc-editor.org')).toBe('https://www.rfc-editor.org')
+  })
+})
+
+describe('serveBlob', () => {
+  const object = { body: 'x', httpEtag: '"abc"', writeHttpMetadata: () => {} }
+  const serve = (origin?: string) =>
+    serveBlob(
+      {
+        url: 'https://surveys.rfc-editor.org/api/v1/stats.json',
+        headers: new Headers(origin ? { origin } : {})
+      } as never,
+      { REEF_BUCKET: { get: async () => object }, ALLOWED_ORIGINS: 'https://www.rfc-editor.org' } as never,
+      'stats.json'
+    )
+
+  it('varies on Origin even when the caller sent none', async () => {
+    expect((await serve())?.headers.get('vary')).toBe('Origin')
+  })
+
+  it('varies on Origin when the origin is refused, without allowing it', async () => {
+    const response = await serve('https://evil.example')
+    expect(response?.headers.get('vary')).toBe('Origin')
+    expect(response?.headers.get('access-control-allow-origin')).toBeNull()
+  })
+
+  it('allows an allowed origin', async () => {
+    expect((await serve('https://www.rfc-editor.org'))?.headers.get('access-control-allow-origin')).toBe(
+      'https://www.rfc-editor.org'
+    )
   })
 })
