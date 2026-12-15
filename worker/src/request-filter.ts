@@ -1,8 +1,9 @@
 /**
- * Everything this worker forwards lands on Django, which spends a database
- * connection, a session lookup and a URL resolve on any request it is given,
- * including ones that can only end in a 404 or a 400. So the worker answers
- * what it can tell is unanswerable, and forwards only what Django has a view for.
+ * A request that no route or Django view can answer still makes Django resolve the
+ * URL, load the session and possibly query the database before it returns a 404
+ * or 400. A bucket miss on a route with an originPath is also forwarded to Django.
+ * This filter therefore runs before every route, including those served from the
+ * bucket, and rejects requests that cannot succeed.
  *
  * Refusals that concern the path are plain 404s, indistinguishable from a genuine
  * miss, so a scanner learns nothing from the difference.
