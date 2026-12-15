@@ -1,5 +1,3 @@
-import type { IRequest } from 'itty-router'
-
 const CONTENT_TYPE = 'application/json;charset=utf-8'
 
 /** The opaque part of an ETag, ie the value with any `W/` weakness prefix removed. */
@@ -22,13 +20,25 @@ export const etagMatches = (ifNoneMatch: string | null, etag: string): boolean =
  * CORS_URLS_REGEX): a fixed allow-list, no credentials, never a wildcard.
  * Needed here because a bucket hit never reaches Django's own CORS middleware.
  */
-export const corsOrigin = (req: IRequest, env: Pick<Env, 'ALLOWED_ORIGINS'>): string | undefined => {
+export const corsOrigin = (req: Pick<Request, 'headers'>, env: Pick<Env, 'ALLOWED_ORIGINS'>): string | undefined => {
   const origin = req.headers.get('origin')
   if (!origin) {
     return undefined
   }
   const allowed = env.ALLOWED_ORIGINS.split(',').map((entry) => entry.trim())
   return allowed.includes(origin) ? origin : undefined
+}
+
+/**
+ * A precomputed file is the anonymous response of its endpoint, so the live
+ * fallback must be too: with the caller's credentials Django would answer
+ * per-user, and a hit and a miss on the same URL would differ in content.
+ */
+export const anonymousRequest = (url: URL, req: Request): Request => {
+  const anonymous = new Request(url, req)
+  anonymous.headers.delete('cookie')
+  anonymous.headers.delete('authorization')
+  return anonymous
 }
 
 /**
@@ -43,8 +53,8 @@ export const corsOrigin = (req: IRequest, env: Pick<Env, 'ALLOWED_ORIGINS'>): st
  * unrewritten and lets Django's own 404 stand.
  */
 export async function serveBlob(
-  req: IRequest,
-  env: Env,
+  req: Request,
+  env: Pick<Env, 'REEF_BUCKET' | 'ALLOWED_ORIGINS'>,
   key: string,
   originPath?: string
 ): Promise<Response | undefined> {
@@ -55,7 +65,7 @@ export async function serveBlob(
     }
     const url = new URL(req.url)
     url.pathname = originPath
-    return fetch(new Request(url, req))
+    return fetch(anonymousRequest(url, req))
   }
 
   const headers = new Headers()
@@ -63,10 +73,12 @@ export async function serveBlob(
   headers.set('etag', object.httpEtag)
   headers.set('Content-Type', CONTENT_TYPE)
 
+  // Always, not only when the origin is allowed: a cache must not hand a response
+  // without Access-Control-Allow-Origin to an origin that would have been given one.
+  headers.append('Vary', 'Origin')
   const allowedOrigin = corsOrigin(req, env)
   if (allowedOrigin) {
     headers.set('Access-Control-Allow-Origin', allowedOrigin)
-    headers.append('Vary', 'Origin')
   }
 
   if (etagMatches(req.headers.get('if-none-match'), object.httpEtag)) {

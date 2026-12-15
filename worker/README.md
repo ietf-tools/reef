@@ -16,10 +16,22 @@ worker's code instead:
 
 Any other path is a 404.
 
-Modelled on Red's `worker/` (rfced-worker), stripped down to the one thing
-Reef needs beyond that proxy: no request filtering, no edge caching -- just a
-blob read per `/api/v1/*` route and a plain `fetch()` fallback for everything
-else.
+Modelled on Red's `worker/` (rfced-worker), stripped down to what Reef needs:
+no edge caching, a blob read per `/api/v1/*` route and a `fetch()` fallback for
+everything else. Unlike Red's, whose origin is a stateless renderer, this one
+proxies to Django, so `src/request-filter.ts` runs first and itself answers
+whatever Django could only refuse: a path it has no view for (404), a method the
+view does not take (405), a query over 2000 characters (414), and a write whose
+`Content-Length` is missing or over 1 MiB (411, 413), or, under `/api/reef/`, not
+JSON (415). Its route table mirrors Django's URLconf, so **adding a URL, or a
+method to a view, in Django means adding it there too.**
+
+The fallback to Django (`src/origin.ts`) drops client headers that could change
+what Django believes about the request and sets `X-Forwarded-Proto` from the
+scheme the client used. A bucket miss is rewritten to the live endpoint without
+the caller's `Cookie` or `Authorization`, since a file is the anonymous
+response. HEAD is routed as GET, and an error from the bucket or the origin
+becomes a plain 502.
 
 `/api/v1/*` routes are matched by hand against `precomputer/registry.py`'s
 task keys; see `src/index.ts`. Django itself only serves these under
