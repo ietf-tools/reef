@@ -19,7 +19,7 @@ Any other path is a 404.
 Modelled on Red's `worker/` (rfced-worker), stripped down to what Reef needs:
 no edge caching, a blob read per `/api/v1/*` route and a `fetch()` fallback for
 everything else. Unlike Red's, whose origin is a stateless renderer, this one
-fronts Django, so `src/request-filter.ts` runs first and answers at the edge
+proxies to Django, so `src/request-filter.ts` runs first and itself answers
 whatever Django could only refuse: a path it has no view for (404), a method the
 view does not take (405), a query over 2000 characters (414), and a write whose
 `Content-Length` is missing or over 1 MiB (411, 413), or, under `/api/reef/`, not

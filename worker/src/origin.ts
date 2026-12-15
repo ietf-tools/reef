@@ -1,7 +1,7 @@
 /**
  * Headers a client can send to change what Django believes about the request.
- * None has a legitimate sender in front of this worker, and Django is configured
- * to trust at least one of them (`SECURE_PROXY_SSL_HEADER`).
+ * No client has a legitimate reason to set any of them, and Django is configured
+ * to trust at least one (`SECURE_PROXY_SSL_HEADER`).
  */
 const UNTRUSTED_HEADERS = [
   'x-forwarded-host',
