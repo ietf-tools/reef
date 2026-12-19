@@ -35,6 +35,9 @@ RUN apt-get update --fix-missing && apt-get install -qy \
 	wget \
 	zsh
 
+# Shows in the build log which Node was installed
+RUN node --version
+
 # Remove installation files we do not need, to reduce image size
 RUN apt-get autoremove -y && apt-get clean -y && rm -rf /var/lib/apt/lists/*
 

@@ -1,6 +1,9 @@
 {
   "name": "k8s-get-deploy-name",
   "type": "module",
+  "engines": {
+    "node": ">=26.15.1"
+  },
   "dependencies": {
     "slugify": "1.6.9",
     "yargs": "18.0.0"

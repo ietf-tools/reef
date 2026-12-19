@@ -2,6 +2,9 @@
   "name": "reef-vendor",
   "version": "0.0.0",
   "private": true,
+  "engines": {
+    "node": ">=26.15.1"
+  },
   "description": "Self-hosted SurveyJS UMD bundles for the Django builder and analytics pages. Not a published package; run `npm install && npm run sync` to populate static/vendor/surveyjs/.",
   "scripts": {
     "sync": "bash sync.sh",
