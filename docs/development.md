@@ -161,6 +161,10 @@ application: `REEF_ADMIN_OIDC_ISSUER`, `REEF_ADMIN_OIDC_AUTHORIZATION_ENDPOINT`,
 `REEF_ADMIN_OIDC_TOKEN_ENDPOINT`, `REEF_ADMIN_OIDC_USERINFO_ENDPOINT`,
 `REEF_ADMIN_OIDC_JWKS_ENDPOINT` and `REEF_ADMIN_OIDC_END_SESSION_ENDPOINT`.
 Only credentials and the redirect URI need configuring.
+`REEF_ADMIN_OIDC_RP_SIGN_ALGO` (default `ES384`) must match the type of the
+application's signing key in Authentik; if that key is replaced with one of a
+different type, logins fail with "The provider algorithm … does not match the
+client's OIDC_RP_SIGN_ALGO" until this is changed.
 
 ## Authentication summary
 
@@ -187,7 +191,7 @@ whose issuer is not listed is rejected with a message naming the
 issuer it presented, and each token is verified against its own issuer's JWKS.
 
 Note the algorithm is per application and is not `OIDC_RP_SIGN_ALGO`: Authentik
-signs with whatever key the application was given, and rfc-editor uses ES256
+signs with whatever key the application was given, and rfc-editor uses ES384
 where RS256 is the more usual default. Symmetric algorithms are refused whatever
 is configured, since the verifying key is a published public key and accepting
 HS* would let a caller sign its own tokens with it.

@@ -129,10 +129,9 @@ OIDC_OP_END_SESSION_ENDPOINT = (
 
 OIDC_RP_CLIENT_ID = os.environ.get("REEF_ADMIN_OIDC_RP_CLIENT_ID", "")
 OIDC_RP_CLIENT_SECRET = os.environ.get("REEF_ADMIN_OIDC_RP_CLIENT_SECRET", "")
-# The admin application's assigned signing key is EC, same as rfc-editor's (see
-# REEF_API_OIDC_ALGORITHMS below) — this instance's certificates are EC by
-# convention, not RSA.
-OIDC_RP_SIGN_ALGO = "ES256"
+# The admin application's default signing key is EC P-384, same as rfc-editor's
+# (see REEF_API_OIDC_ALGORITHMS below).
+OIDC_RP_SIGN_ALGO = os.environ.get("REEF_ADMIN_OIDC_RP_SIGN_ALGO", "") or "ES384"
 # Group membership rides along in the "profile" scope's claims already — this
 # Authentik instance has no scope actually named "groups" to request.
 OIDC_RP_SCOPES = "openid profile email"
@@ -226,14 +225,15 @@ REEF_API_OIDC_JWKS_ENDPOINTS = dict(
 # Accepted signature algorithms, as a set rather than the single
 # OIDC_RP_SIGN_ALGO used for RP login: Authentik chooses the signing key per
 # application, so callers legitimately differ. The rfc-editor application signs
-# with ES256 while RS256 is the more common default, so both are accepted.
+# with ES384, while RS256 is the more common default and ES256 the P-256
+# equivalent, so all three are accepted.
 # Symmetric and unsigned algorithms are rejected by the authenticator whatever
 # is configured here — see reefauth.authentication.
 REEF_API_OIDC_ALGORITHMS = [
     a.strip()
-    for a in (os.environ.get("REEF_API_OIDC_ALGORITHMS", "") or "RS256,ES256").split(
-        ","
-    )
+    for a in (
+        os.environ.get("REEF_API_OIDC_ALGORITHMS", "") or "RS256,ES256,ES384"
+    ).split(",")
     if a.strip()
 ]
 # Accepted `aud` values. Unlike the slug list above, there is no sensible

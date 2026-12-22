@@ -42,14 +42,14 @@ def _make_token(private_key, algorithm="RS256", **overrides):
     return jwt.encode(payload, private_key, algorithm=algorithm)
 
 
-def _make_ec_key():
-    return ec.generate_private_key(ec.SECP256R1())
+def _make_ec_key(curve=None):
+    return ec.generate_private_key(curve or ec.SECP256R1())
 
 
 @override_settings(
     REEF_API_OIDC_JWKS_ENDPOINTS={_ISSUER: f"{_ISSUER}jwks/"},
     REEF_API_OIDC_AUDIENCES=[_AUDIENCE],
-    REEF_API_OIDC_ALGORITHMS=["RS256", "ES256"],
+    REEF_API_OIDC_ALGORITHMS=["RS256", "ES256", "ES384"],
 )
 class BearerTokenAuthenticationTests(TestCase):
     def setUp(self):
@@ -177,8 +177,24 @@ class BearerTokenAuthenticationTests(TestCase):
         with self.assertRaises(exceptions.AuthenticationFailed):
             self.auth.authenticate(request)
 
-    # Red's real configuration: the rfc-editor application signs with ES256, not
-    # the RS256 that Reef's own login uses.
+    # Red's real configuration: the rfc-editor application signs with ES384.
+    @override_settings(
+        REEF_API_OIDC_JWKS_ENDPOINTS={_RED_ISSUER: f"{_RED_ISSUER}jwks/"},
+        REEF_API_OIDC_AUDIENCES=[_RED_AUDIENCE],
+    )
+    def test_es384_token_authenticates(self):
+        ec_key = _make_ec_key(ec.SECP384R1())
+        self.auth.get_signing_key = lambda token, issuer: ec_key.public_key()
+        token = _make_token(
+            ec_key, algorithm="ES384", iss=_RED_ISSUER, aud=_RED_AUDIENCE
+        )
+        request = self.factory.get(
+            "/api/reef/subscriptions/", HTTP_AUTHORIZATION=f"Bearer {token}"
+        )
+        user, payload = self.auth.authenticate(request)
+        self.assertEqual(user.oidc_sub, "abc-123")
+        self.assertEqual(payload["iss"], _RED_ISSUER)
+
     @override_settings(
         REEF_API_OIDC_JWKS_ENDPOINTS={_RED_ISSUER: f"{_RED_ISSUER}jwks/"},
         REEF_API_OIDC_AUDIENCES=[_RED_AUDIENCE],
@@ -253,6 +269,20 @@ class BearerTokenAuthenticationTests(TestCase):
         self.assertTrue(user.is_staff)
         self.assertTrue(user.is_superuser)
         self.assertEqual(user.name, "Ada Lovelace")  # profile fields still sync
+
+
+class OIDCLoginTokenVerificationTests(SimpleTestCase):
+    """The admin login accepts ID tokens signed with the application's EC P-384 key."""
+
+    def test_es384_id_token_is_verified(self):
+        key = _make_ec_key(ec.SECP384R1())
+        backend = ReefOIDCAuthBackend()
+        backend.retrieve_matching_jwk = lambda token: jwt.algorithms.ECAlgorithm.to_jwk(
+            key.public_key(), as_dict=True
+        )
+        token = _make_token(key, algorithm="ES384", nonce="n-1")
+        payload = backend.verify_token(token, nonce="n-1")
+        self.assertEqual(payload["sub"], "abc-123")
 
 
 class OIDCLoginBackendPermissionTests(TestCase):
