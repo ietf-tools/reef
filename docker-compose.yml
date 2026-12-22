@@ -39,6 +39,7 @@ services:
       - REEF_ADMIN_OIDC_END_SESSION_ENDPOINT=${REEF_ADMIN_OIDC_END_SESSION_ENDPOINT:-https://account.ietf.org/application/o/reef-admin-staging/end-session/}
       - REEF_ADMIN_OIDC_RP_CLIENT_ID=${REEF_ADMIN_OIDC_RP_CLIENT_ID:-}
       - REEF_ADMIN_OIDC_RP_CLIENT_SECRET=${REEF_ADMIN_OIDC_RP_CLIENT_SECRET:-}
+      - REEF_ADMIN_OIDC_RP_SIGN_ALGO=${REEF_ADMIN_OIDC_RP_SIGN_ALGO:-}
       - REEF_SURVEYJS_LICENSE_KEY=${REEF_SURVEYJS_LICENSE_KEY:-}
       # Reef as a resource server: whose API access tokens it accepts.
       - REEF_API_OIDC_ISSUERS=${REEF_API_OIDC_ISSUERS:-}

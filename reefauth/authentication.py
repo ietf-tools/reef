@@ -122,7 +122,7 @@ class BearerTokenAuthentication(authentication.BaseAuthentication):
         Deliberately not OIDC_RP_SIGN_ALGO, which is the algorithm Reef's own
         login expects from its own application. Callers are different
         applications and Authentik signs each with whatever key that application
-        was given, so this is a set — rfc-editor uses ES256, for instance.
+        was given, so this is a set — rfc-editor uses ES384, for instance.
         """
         permitted = [
             a
@@ -133,7 +133,7 @@ class BearerTokenAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed(
                 "No usable signature algorithms configured. Set "
                 "REEF_API_OIDC_ALGORITHMS to the asymmetric algorithms the "
-                "calling applications sign with, such as RS256 or ES256."
+                "calling applications sign with, such as RS256 or ES384."
             )
         return permitted
 
